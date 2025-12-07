@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Feudalismo Quest 🌄</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html { height: 100%; font-family: 'Arial', sans-serif; background: #1b1c26; color: #f5f5f5; }
+    #app { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+    .screen { display: none; width: 100%; max-width: 650px; background: #2c2e3a; border-radius: 12px; padding: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+    .screen.active { display: block; }
+    h1 { font-size: 2.6rem; margin-bottom: 20px; text-align: center; color: #e1c16e; text-shadow: 1px 1px 4px rgba(0,0,0,0.7); }
+    p { font-size: 1.1rem; line-height: 1.4; margin-bottom: 20px; }
+    button { background: #5d6ef7; background: linear-gradient(135deg, #5d6ef7 0%, #8faaff 100%); border: none; color: white; padding: 14px 24px; margin: 8px; border-radius: 8px; font-size: 1rem; cursor: pointer; transition: transform 0.1s, opacity 0.2s; }
+    button:hover { transform: scale(1.05); opacity: 0.9; }
+    .answers { display: flex; flex-direction: column; }
+    .answers button { text-align: left; margin-bottom: 10px; }
+    .question { font-size: 1.2rem; margin-bottom: 14px; }
+    .score { font-size: 1.3rem; text-align: center; margin-top: 20px; }
+    .drag-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 20px; }
+    .drag-word { background: #454963; padding: 12px 18px; border-radius: 8px; cursor: grab; user-select: none; }
+    .dropzone { background: #3a3c50; padding: 18px; border: 2px dashed #888; border-radius: 8px; min-height: 70px; margin: 12px 0; text-align: center; font-size: 1rem; line-height: 1.4; }
+    .dropzone.correct { border-color: #00c853; background: #1f3e27; }
+    @media (max-width: 480px) {
+      .screen { padding: 20px; }
+      h1 { font-size: 2rem; }
+      button { padding: 12px 20px; font-size: 0.95rem; }
+      p, .question { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Tela de boas‑vindas -->
+    <div id="welcomeScreen" class="screen active">
+      <h1>Feudalismo Quest</h1>
+      <p style="text-align:center; margin-bottom: 20px;">
+        Bem‑vindo à jornada medieval! Vamos revisar feudalismo, sociedade feudal, castelos, estamentos e cultura da Idade Média.  
+        Pronto para começar? 🏰
+      </p>
+      <button id="startBtn">Iniciar Missão</button>
+    </div>
+
+    <!-- Tela de aula + quiz -->
+    <div id="quizScreen" class="screen">
+      <h1>📜 Aprenda & Responda</h1>
+      <div id="lessonContainer">
+        <p id="lessonText"></p>
+        <button id="nextToQuestionBtn">Entendi! Pergunta</button>
+      </div>
+      <div id="questionContainer" class="hidden">
+        <p class="question" id="questionText"></p>
+        <div class="answers" id="answersContainer"></div>
+      </div>
+    </div>
+
+    <!-- Tela de Matching Drag & Drop -->
+    <div id="matchScreen" class="screen">
+      <h1>🎯 Missão: Associe os Termos</h1>
+      <p>Relacione corretamente cada termo medieval com sua definição ou função:</p>
+      <div class="drag-container" id="dragWords"></div>
+      <div id="dropZones"></div>
+      <button id="finishMatchBtn">Finalizar Associação</button>
+    </div>
+
+    <!-- Tela de Resultado Final -->
+    <div id="resultScreen" class="screen">
+      <h1>Missão Concluída!</h1>
+      <p class="score" id="finalScore"></p>
+      <button id="restartBtn">Recomeçar</button>
+    </div>
+  </div>
+
+  <script>
+    // Dados com explicações + perguntas
+    const quizData = [
+      {
+        lesson: "A Idade Média começou em 476 d.C., com a queda do Império Romano do Ocidente. Surgiu a sociedade feudal: muitas pessoas migraram para o campo, e o poder deixou de ser centralizado — os feudos passaram a ser dominados por senhores locais.",
+        question: "O que marcou o início da sociedade feudal na Europa?",
+        answers: [
+          { text: "O fortalecimento das cidades e comércio", correct: false },
+          { text: "A queda de Roma e o surgimento de feudos rurais", correct: true },
+          { text: "A expansão dos impérios asiáticos", correct: false }
+        ]
+      },
+      {
+        lesson: "Os feudos eram quase autossuficientes e divididos em partes: manso senhorial (produção do senhor), manso servil (terra dos servos) e manso comunal (pastos, bosques e rios usados por todos).",
+        question: "Qual parte do feudo correspondia às terras usadas pelos servos?",
+        answers: [
+          { text: "Manso senhorial", correct: false },
+          { text: "Manso comunal", correct: false },
+          { text: "Manso servil", correct: true }
+        ]
+      },
+      {
+        lesson: "A sociedade feudal era estamental: havia o clero, a nobreza e os camponeses (servos, vilões e escravizados). A posição de cada um raramente mudava ao longo da vida.",
+        question: "Como era a divisão social da sociedade feudal?",
+        answers: [
+          { text: "Clero → Comerciantes → Escravos", correct: false },
+          { text: "Nobreza → Clero → Escravizados", correct: false },
+          { text: "Clero → Nobreza → Camponeses", correct: true }
+        ]
+      },
+      {
+        lesson: "Além de senhores e camponeses, existia o sistema de suserania e vassalagem: um nobre podia dar terras (feudo) para outro (vassalo), que em troca jurava fidelidade militar e política ao primeiro (suserano).",
+        question: "O que um vassalo oferecia ao suserano em troca de terra?",
+        answers: [
+          { text: "Dinheiro e tributos", correct: false },
+          { text: "Lealdade e serviço militar", correct: true },
+          { text: "Servos e comércio", correct: false }
+        ]
+      }
+    ];
+
+    // Itens para matching
+    const matchingItems = [
+      { id: "clero", text: "Clero", target: "Grupo religioso da Igreja" },
+      { id: "nobreza", text: "Nobreza", target: "Senhores feudais / cavaleiros" },
+      { id: "servos", text: "Servos / Camponeses", target: "Trabalhadores ligados à terra" },
+      { id: "castelo", text: "Castelo fortificado", target: "Proteção e residência nobre" },
+      { id: "mansoComunal", text: "Manso comunal", target: "Pastos, bosques e rios comuns" },
+      { id: "mansoSenhorial", text: "Manso senhorial", target: "TERRA do senhor feudal" },
+      { id: "suserania", text: "Suserania / Vassalagem", target: "Troca terra por lealdade militar" },
+      { id: "ortiga", text: "Estamentos sociais", target: "Divisão rígida da sociedade" }
+    ];
+
+    let current = 0;
+    let score = 0;
+
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const quizScreen = document.getElementById("quizScreen");
+    const lessonContainer = document.getElementById("lessonContainer");
+    const lessonText = document.getElementById("lessonText");
+    const nextToQuestionBtn = document.getElementById("nextToQuestionBtn");
+    const questionContainer = document.getElementById("questionContainer");
+    const questionText = document.getElementById("questionText");
+    const answersContainer = document.getElementById("answersContainer");
+
+    const matchScreen = document.getElementById("matchScreen");
+    const dragWords = document.getElementById("dragWords");
+    const dropZones = document.getElementById("dropZones");
+    const finishMatchBtn = document.getElementById("finishMatchBtn");
+
+    const resultScreen = document.getElementById("resultScreen");
+    const finalScore = document.getElementById("finalScore");
+    const restartBtn = document.getElementById("restartBtn");
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      welcomeScreen.classList.remove("active");
+      quizScreen.classList.add("active");
+      showLesson();
+    });
+
+    nextToQuestionBtn.addEventListener("click", () => {
+      lessonContainer.style.display = "none";
+      questionContainer.classList.remove("hidden");
+      showQuestion();
+    });
+
+    function showLesson() {
+      const item = quizData[current];
+      lessonText.textContent = item.lesson;
+      lessonContainer.style.display = "block";
+      questionContainer.classList.add("hidden");
+    }
+
+    function showQuestion() {
+      const item = quizData[current];
+      questionText.textContent = item.question;
+      answersContainer.innerHTML = "";
+      item.answers.forEach(ans => {
+        const btn = document.createElement("button");
+        btn.textContent = ans.text;
+        btn.onclick = () => handleAnswer(ans.correct, btn);
+        answersContainer.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(isCorrect, btn) {
+      [...answersContainer.children].forEach(b => b.disabled = true);
+      if (isCorrect) {
+        btn.style.background = "#00c853";
+        score += 10;
+      } else {
+        btn.style.background = "#d32f2f";
+      }
+      setTimeout(() => {
+        current++;
+        if (current < quizData.length) {
+          lessonContainer.style.display = "block";
+          questionContainer.classList.add("hidden");
+          showLesson();
+        } else {
+          quizScreen.classList.remove("active");
+          startMatching();
+          matchScreen.classList.add("active");
+        }
+      }, 800);
+    }
+
+    function startMatching() {
+      dragWords.innerHTML = "";
+      dropZones.innerHTML = "";
+      matchingItems.forEach(item => {
+        const dw = document.createElement("div");
+        dw.classList.add("drag-word");
+        dw.setAttribute("draggable", true);
+        dw.id = item.id;
+        dw.textContent = item.text;
+        dw.addEventListener("dragstart", onDragStart);
+        dragWords.appendChild(dw);
+
+        const dz = document.createElement("div");
+        dz.classList.add("dropzone");
+        dz.setAttribute("data-target", item.target);
+        dz.textContent = item.target;
+        dropZones.appendChild(dz);
+      });
+      dropZones.addEventListener('dragover', ev => ev.preventDefault());
+      dropZones.addEventListener('drop', onDrop);
+    }
+
+    function onDragStart(ev) {
+      ev.dataTransfer.setData("text/plain", ev.target.id);
+    }
+
+    function onDrop(ev) {
+      ev.preventDefault();
+      const draggedId = ev.dataTransfer.getData("text/plain");
+      const draggedEl = document.getElementById(draggedId);
+      const dz = ev.target.closest(".dropzone");
+      if (!dz) return;
+      const expected = dz.getAttribute("data-target");
+      const actual = matchingItems.find(i => i.id === draggedId);
+      if (actual && actual.target === expected) {
+        dz.classList.add("correct");
+        dz.textContent = actual.text + " → " + expected;
+        draggedEl.remove();
+        dz.removeAttribute("data-target");
+        score += 5;
+      } else {
+        dz.style.borderColor = "#d32f2f";
+        setTimeout(() => dz.style.borderColor = "#888", 600);
+      }
+    }
+
+    finishMatchBtn.addEventListener("click", () => {
+      matchScreen.classList.remove("active");
+      finalScore.textContent = `Você completou a missão com ${score} pontos!`;
+      resultScreen.classList.add("active");
+    });
+
+    restartBtn.addEventListener("click", () => location.reload());
+  </script>
+</body>
+</html>
